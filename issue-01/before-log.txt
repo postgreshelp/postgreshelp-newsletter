@@ -1,0 +1,55 @@
+=== BEFORE EXTENDED STATISTICS ===
+PostgreSQL 18.1 — 1,000,000 rows
+
+--- Data distribution (confirming correlation exists) ---
+
+  status   | country | row_count | pct_of_country
+-----------+---------+-----------+----------------
+ active    | DE      |     35688 |           39.9
+ cancelled | DE      |     14531 |           16.3
+ completed | DE      |     37515 |           42.0
+ refunded  | DE      |      1605 |            1.8
+ active    | GB      |     59955 |           50.0
+ cancelled | GB      |     13874 |           11.6
+ completed | GB      |     44799 |           37.4
+ refunded  | GB      |      1185 |            1.0
+ active    | IN      |    120061 |           59.9
+ cancelled | IN      |     15067 |            7.5
+ completed | IN      |     64441 |           32.2
+ refunded  | IN      |       754 |            0.4
+ active    | US      |    245761 |           70.2
+ cancelled | US      |     15011 |            4.3
+ completed | US      |     88748 |           25.3
+ refunded  | US      |       784 |            0.2
+
+--- EXPLAIN ANALYZE: status='active' AND country='US' (before extended stats) ---
+
+                                                                     QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on orders  (cost=2421.66..13475.33 rows=176511 width=18) (actual time=13.938..91.505 rows=245761.00 loops=1)
+   Recheck Cond: ((status = 'active'::text) AND (country = 'US'::text))
+   Heap Blocks: exact=8406
+   Buffers: shared hit=8406 read=213
+   ->  Bitmap Index Scan on idx_orders_status_country  (cost=0.00..2377.54 rows=176511 width=0) (actual time=12.736..12.736 rows=245761.00 loops=1)
+         Index Cond: ((status = 'active'::text) AND (country = 'US'::text))
+         Index Searches: 1
+         Buffers: shared read=213
+ Planning Time: 0.452 ms
+ Execution Time: 103.469 ms
+
+Planner estimated : 176,511 rows
+Actual rows       : 245,761 rows
+Estimation error  : 1.39x off
+
+--- pg_stats: individual column statistics only (no joint distribution) ---
+
+ column_name | n_distinct | correlation | num_most_common_vals
+-------------+------------+-------------+----------------------
+ country     |          8 |  0.18857583 |                    8
+ status      |          4 |    0.398106 |                    4
+
+--- Extended statistics: none yet ---
+
+ extended_stats_count
+----------------------
+                    0

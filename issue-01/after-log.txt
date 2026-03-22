@@ -1,0 +1,53 @@
+=== AFTER EXTENDED STATISTICS ===
+PostgreSQL 18.1 — same table, same query
+
+--- Extended statistics created ---
+
+     stats_name      | column_numbers | kinds_computed
+---------------------+----------------+----------------
+ stat_status_country | 3 4            | {d,f,m}
+
+(d = dependencies, f = ndistinct, m = mcv)
+
+--- EXPLAIN ANALYZE: status='active' AND country='US' (after extended stats) ---
+
+                                                                    QUERY PLAN
+------------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on orders  (cost=3384.76..15490.77 rows=246667 width=18) (actual time=9.846..66.634 rows=245761.00 loops=1)
+   Recheck Cond: ((status = 'active'::text) AND (country = 'US'::text))
+   Heap Blocks: exact=8406
+   Buffers: shared hit=8619
+   ->  Bitmap Index Scan on idx_orders_status_country  (cost=0.00..3323.10 rows=246667 width=0) (actual time=8.320..8.323 rows=245761.00 loops=1)
+         Index Cond: ((status = 'active'::text) AND (country = 'US'::text))
+         Index Searches: 1
+         Buffers: shared hit=213
+ Planning Time: 0.242 ms
+ Execution Time: 77.336 ms
+
+Planner estimated : 246,667 rows
+Actual rows       : 245,761 rows
+Estimation error  : 1.004x — near perfect
+
+Before: 176,511 estimated vs 245,761 actual (1.39x off)
+After:  246,667 estimated vs 245,761 actual (1.004x off)
+
+--- EXPLAIN: status='active' AND country='DE' ---
+
+ Bitmap Heap Scan on orders  (cost=488.30..9426.80 rows=35500 width=18) (actual time=4.707..19.140 rows=35688.00 loops=1)
+   Recheck Cond: ((status = 'active'::text) AND (country = 'DE'::text))
+   Heap Blocks: exact=8298
+   Execution Time: 20.565 ms
+
+Planner estimated : 35,500 rows
+Actual rows       : 35,688 rows  ← accurate
+
+--- EXPLAIN: status='cancelled' AND country='IN' AND amount > 5000 ---
+
+ Bitmap Heap Scan on orders  (cost=200.28..9109.97 rows=7409 width=26) (actual time=2.382..16.445 rows=7662.00 loops=1)
+   Recheck Cond: ((status = 'cancelled'::text) AND (country = 'IN'::text))
+   Filter: (amount > '5000'::numeric)
+   Rows Removed by Filter: 7405
+   Execution Time: 16.822 ms
+
+Planner estimated : 7,409 rows
+Actual rows       : 7,662 rows  ← accurate even with 3-column filter
